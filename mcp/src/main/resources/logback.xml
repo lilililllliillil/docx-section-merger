@@ -1,0 +1,20 @@
+<configuration>
+    <!-- Route everything to STDERR so the STDIO transport's STDOUT stays a clean
+         JSON-RPC channel. (ConsoleAppender defaults to System.out, which would
+         corrupt the MCP protocol for stdio clients.) -->
+    <appender name="STDERR" class="ch.qos.logback.core.ConsoleAppender">
+        <target>System.err</target>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="STDERR"/>
+    </root>
+
+    <!-- Quiet the noisy reactor / netty / spring startup a bit -->
+    <logger name="reactor.netty" level="WARN"/>
+    <logger name="org.springframework" level="WARN"/>
+    <logger name="io.modelcontextprotocol" level="INFO"/>
+</configuration>

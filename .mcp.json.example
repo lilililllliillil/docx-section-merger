@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "docx-merger": {
+      "command": "<JDK17>/bin/java",
+      "args": [
+        "-Dfile.encoding=UTF-8",
+        "-Dsun.stdout.encoding=UTF-8",
+        "-Dsun.stderr.encoding=UTF-8",
+        "-Ddocx.merger.java=<JDK17>/bin/java",
+        "-Ddocx.merger.repo=<MAVEN_REPOSITORY>",
+        "-Ddocx.merger.cp=<CLASS_PATH_FILE>",
+        "-Ddocx.merger.classes=<PROJECT>/target/classes",
+        "-jar",
+        "<PROJECT>/mcp/target/docx-merger-mcp-server.jar",
+        "--transport", "stdio"
+      ]
+    }
+  }
+}
