@@ -27,9 +27,9 @@
 mvn -o compile -DskipTests          # 主模块（target/classes）
 mvn -o -f mcp/pom.xml package -DskipTests   # MCP fat jar（可选，仅用 MCP 时需要）
 
-# 列出章节树（先确认锚点编号）
+# 列出章节树（先确认锚点编号；用你自己的 docx，fixtures 样例不入库）
 mvn -o exec:java -Dexec.mainClass=com.docxmerger.DocxMergerApp \
-  -Dexec.args="--list-sections fixtures/4.docx"
+  -Dexec.args="--list-sections <你的docx路径>"
 ```
 
 ### CLI 合并
@@ -155,7 +155,7 @@ src/main/java/com/docxmerger/
 └── util/                   # 工具类
 mcp/                        # MCP 服务模块（独立 pom，产出 fat jar）
 tools/                      # 构建/诊断脚本、示例（merge.sh、mcp_stdio_client.py 等）
-fixtures/                   # 测试样例 docx
+fixtures/                   # 测试样例 docx（不入库；由 tools/make_*_fixture.py / FixturePrinter 生成）
 ```
 
 ## 测试

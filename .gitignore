@@ -1,7 +1,8 @@
 # ============================================================
 # Maven / Java 构建产物
 # ============================================================
-target/
+target
+fixtures/
 **/target/
 pom.xml.tag
 pom.xml.releaseBackup
@@ -67,3 +68,6 @@ mvn_style.log
 .mcp.json
 
 # 偶发的无名空文件（如误入的 0 字节废文件，按需补充）
+
+# 测试样例 docx（可用 tools/make_*_fixture.py / FixturePrinter 重新生成，不入库）
+fixtures/
