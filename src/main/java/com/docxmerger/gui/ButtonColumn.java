@@ -1,5 +1,7 @@
 package com.docxmerger.gui;
 
+import com.docxmerger.util.Messages;
+
 import javax.swing.*;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
@@ -11,8 +13,8 @@ import java.util.function.Consumer;
  * 表格按钮列：在指定列渲染一个「删除」按钮，点击后回调 onDelete(row)。
  */
 public class ButtonColumn extends AbstractCellEditor implements TableCellRenderer, TableCellEditor {
-    private final JButton renderBtn = new JButton("删除");
-    private final JButton editBtn = new JButton("删除");
+    private final JButton renderBtn = new JButton(Messages.get("rules.delete"));
+    private final JButton editBtn = new JButton(Messages.get("rules.delete"));
     private final Consumer<Integer> onDelete;
     private int row;
 
@@ -42,6 +44,6 @@ public class ButtonColumn extends AbstractCellEditor implements TableCellRendere
 
     @Override
     public Object getCellEditorValue() {
-        return "删除";
+        return Messages.get("rules.delete");
     }
 }

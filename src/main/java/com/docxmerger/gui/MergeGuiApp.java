@@ -8,6 +8,7 @@ import com.docxmerger.model.SectionNode;
 import com.docxmerger.merger.MergeExecutor;
 import com.docxmerger.normalizer.DocxNormalizer;
 import com.docxmerger.parser.SectionTreeBuilder;
+import com.docxmerger.util.Messages;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
@@ -69,15 +70,15 @@ public class MergeGuiApp extends JFrame {
     private JMenu recentSrcMenu, recentTgtMenu;
     private final List<Path> batchTargets = new ArrayList<>();
     private final ButtonGroup themeGroup = new ButtonGroup();
-    private final JRadioButtonMenuItem miThemeLight = new JRadioButtonMenuItem("浅色（FlatLaf Light）", true);
-    private final JRadioButtonMenuItem miThemeDark = new JRadioButtonMenuItem("深色（FlatLaf Dark）", false);
-    private final JLabel targetCountLabel = new JLabel("目标: 1");
-    private final JButton batchBtn = makeBtn("批量目标…", e -> addBatchTargets());
+    private final JRadioButtonMenuItem miThemeLight = new JRadioButtonMenuItem(Messages.get("menu.theme.light"), true);
+    private final JRadioButtonMenuItem miThemeDark = new JRadioButtonMenuItem(Messages.get("menu.theme.dark"), false);
+    private final JLabel targetCountLabel = new JLabel(Messages.get("target.count", 1));
+    private final JButton batchBtn = makeBtn(Messages.get("btn.batchTarget"), e -> addBatchTargets());
 
     // 合并遮罩 / 取消
     private final java.util.concurrent.atomic.AtomicBoolean cancelRequested =
         new java.util.concurrent.atomic.AtomicBoolean(false);
-    private final JButton cancelBtn = new JButton("取消合并");
+    private final JButton cancelBtn = new JButton(Messages.get("btn.cancelMerge"));
     private JPanel mergeOverlay;       // 半透明遮罩（glassPane）
     private JPanel overlayBox;         // 遮罩中央卡片（需跟随主题刷新颜色）
     private JLabel overlayLabel;       // 遮罩中央提示文字
@@ -90,43 +91,45 @@ public class MergeGuiApp extends JFrame {
     private JPanel south;              // 底部容器（提升为字段）
     private JMenuBar mb;               // 菜单栏（提升为字段以便合并时禁用）
 
-    private final JLabel sourceInfo = new JLabel("未选择");
-    private final JLabel targetInfo = new JLabel("未选择");
-    private final JTree sourceTreeView = new JTree(new DefaultMutableTreeNode("源文档"));
-    private final JTree targetTreeView = new JTree(new DefaultMutableTreeNode("目标文档"));
-    private final JButton normalizeBtn = new JButton("规范化源文档");
+    private final JLabel sourceInfo = new JLabel(Messages.get("status.notSelected"));
+    private final JLabel targetInfo = new JLabel(Messages.get("status.notSelected"));
+    private final JTree sourceTreeView = new JTree(new DefaultMutableTreeNode(Messages.get("tree.sourceRoot")));
+    private final JTree targetTreeView = new JTree(new DefaultMutableTreeNode(Messages.get("tree.targetRoot")));
+    private final JButton normalizeBtn = new JButton(Messages.get("btn.normalizeSource"));
     private final JLabel sourceStatus = new JLabel(" ");
-    private final JButton normalizeTargetBtn = new JButton("规范化目标文档");
+    private final JButton normalizeTargetBtn = new JButton(Messages.get("btn.normalizeTarget"));
     private final JLabel targetStatus = new JLabel(" ");
-    private final JCheckBox normalizeOnRun = new JCheckBox("合并前先规范化源（保险）");
-    private final JButton lintBtn = new JButton("预检源文档");
-    private final JButton lintFixBtn = new JButton("降级误标并重新加载");
-    private final JCheckBox lintOnRun = new JCheckBox("合并前自动预检降级（防膨胀）");
+    private final JCheckBox normalizeOnRun = new JCheckBox(Messages.get("check.normalizeOnRun"));
+    private final JButton lintBtn = new JButton(Messages.get("btn.lintSource"));
+    private final JButton lintFixBtn = new JButton(Messages.get("lint.btn.downgrade"));
+    private final JCheckBox lintOnRun = new JCheckBox(Messages.get("check.lintOnRun"));
     private final List<LintFinding> sourceFindings = new ArrayList<>();
     private XWPFDocument sourceLintDoc; // 预检时打开的源文档，供「一键降级」复用（不提前关闭）
     private final JTable lintTable = new JTable();
     private final LintTableModel lintModel = new LintTableModel();
-    private final JLabel lintSummary = new JLabel("尚未预检（点击「预检源文档」）");
+    private final JLabel lintSummary = new JLabel(Messages.get("lint.summary.none"));
     private final List<LintFinding> targetFindings = new ArrayList<>();
     private XWPFDocument targetLintDoc; // 预检时打开的目标文档，供一键降级复用
-    private final JButton targetLintBtn = new JButton("预检目标文档");
+    private final JButton targetLintBtn = new JButton(Messages.get("btn.lintTarget"));
     private int lintSide = 0; // 诊断页当前显示侧：0=源文档，1=目标文档
-    private final JComboBox<String> lintSideCombo = new JComboBox<>(new String[] { "源文档", "目标文档" });
+    private final JComboBox<String> lintSideCombo = new JComboBox<>(new String[] { Messages.get("lint.side.source"), Messages.get("lint.side.target") });
     private final JProgressBar sourceLoadBar = new JProgressBar();
     private final JProgressBar targetLoadBar = new JProgressBar();
     private final JTextField outputField = new JTextField();
 
     private final JComboBox<String> sourceDepthCombo = new JComboBox<>(
-        new String[] { "全部层级", "仅到 1 级", "仅到 2 级", "仅到 3 级", "仅到 4 级", "仅到 5 级", "仅到 6 级" });
+        new String[] { Messages.get("filter.depth.all"), Messages.get("filter.depth.1"), Messages.get("filter.depth.2"),
+            Messages.get("filter.depth.3"), Messages.get("filter.depth.4"), Messages.get("filter.depth.5"), Messages.get("filter.depth.6") });
     private final JComboBox<String> targetDepthCombo = new JComboBox<>(
-        new String[] { "全部层级", "仅到 1 级", "仅到 2 级", "仅到 3 级", "仅到 4 级", "仅到 5 级", "仅到 6 级" });
+        new String[] { Messages.get("filter.depth.all"), Messages.get("filter.depth.1"), Messages.get("filter.depth.2"),
+            Messages.get("filter.depth.3"), Messages.get("filter.depth.4"), Messages.get("filter.depth.5"), Messages.get("filter.depth.6") });
     private final JTextField sourceSearch = new JTextField(10);
     private final JTextField targetSearch = new JTextField(10);
 
     private final RuleTableModel ruleModel = new RuleTableModel();
     private final JTable ruleTable = new JTable(ruleModel);
-    private final JButton runBtn = new JButton("开始合并");
-    private final JButton openOutBtn = new JButton("打开输出目录");
+    private final JButton runBtn = new JButton(Messages.get("btn.run"));
+    private final JButton openOutBtn = new JButton(Messages.get("btn.openOutput"));
     private final JProgressBar progress = new JProgressBar();
     private final JTextArea logArea = new JTextArea();
 
@@ -152,7 +155,7 @@ public class MergeGuiApp extends JFrame {
     }
 
     public MergeGuiApp() {
-        super("DOCX 章节合并工具");
+        super(Messages.get("app.title"));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1080, 820);
         initUi();
@@ -164,32 +167,32 @@ public class MergeGuiApp extends JFrame {
 
     private void initUi() {
         mb = new JMenuBar();
-        JMenu fileMenu = new JMenu("文件");
-        JMenuItem miSrc = new JMenuItem("选择源文档...");
-        JMenuItem miTgt = new JMenuItem("选择目标文档...");
-        JMenuItem miExit = new JMenuItem("退出");
+        JMenu fileMenu = new JMenu(Messages.get("menu.file"));
+        JMenuItem miSrc = new JMenuItem(Messages.get("menu.file.chooseSource"));
+        JMenuItem miTgt = new JMenuItem(Messages.get("menu.file.chooseTarget"));
+        JMenuItem miExit = new JMenuItem(Messages.get("menu.file.exit"));
         miSrc.addActionListener(e -> chooseSource());
         miTgt.addActionListener(e -> chooseTarget());
         miExit.addActionListener(e -> System.exit(0));
-        JMenu recentMenu = new JMenu("最近文件");
-        recentSrcMenu = new JMenu("源文档");
-        recentTgtMenu = new JMenu("目标文档");
+        JMenu recentMenu = new JMenu(Messages.get("menu.recent"));
+        recentSrcMenu = new JMenu(Messages.get("menu.recent.source"));
+        recentTgtMenu = new JMenu(Messages.get("menu.recent.target"));
         recentMenu.add(recentSrcMenu);
         recentMenu.add(recentTgtMenu);
         fileMenu.add(miSrc); fileMenu.add(miTgt); fileMenu.addSeparator();
         fileMenu.add(recentMenu); fileMenu.addSeparator(); fileMenu.add(miExit);
         refreshRecents();
-        JMenu toolMenu = new JMenu("工具");
-        JMenuItem miOpen = new JMenuItem("打开输出目录");
+        JMenu toolMenu = new JMenu(Messages.get("menu.tools"));
+        JMenuItem miOpen = new JMenuItem(Messages.get("menu.tools.openOutput"));
         miOpen.addActionListener(e -> openOutputDir());
-        JMenuItem miSave = new JMenuItem("保存规则...");
+        JMenuItem miSave = new JMenuItem(Messages.get("menu.tools.saveRules"));
         miSave.addActionListener(e -> saveRules());
-        JMenuItem miLoad = new JMenuItem("载入规则...");
+        JMenuItem miLoad = new JMenuItem(Messages.get("menu.tools.loadRules"));
         miLoad.addActionListener(e -> loadRules());
         toolMenu.add(miOpen); toolMenu.addSeparator(); toolMenu.add(miSave); toolMenu.add(miLoad);
         toolMenu.addSeparator();
-        miShowDiag = new JCheckBoxMenuItem("显示日志与诊断", showDiagPanel);
-        miShowDiag.setToolTipText("默认隐藏底部「日志 / 预检诊断」面板；勾选后显示");
+        miShowDiag = new JCheckBoxMenuItem(Messages.get("menu.tools.showDiag"), showDiagPanel);
+        miShowDiag.setToolTipText(Messages.get("menu.tools.showDiag.tip"));
         miShowDiag.addActionListener(e -> {
             showDiagPanel = miShowDiag.isSelected();
             if (tabs != null) {
@@ -198,15 +201,14 @@ public class MergeGuiApp extends JFrame {
             }
         });
         toolMenu.add(miShowDiag);
-        JMenu helpMenu = new JMenu("帮助");
-        JMenuItem miAbout = new JMenuItem("关于");
+        JMenu helpMenu = new JMenu(Messages.get("menu.help"));
+        JMenuItem miAbout = new JMenuItem(Messages.get("menu.help.about"));
         miAbout.addActionListener(e -> JOptionPane.showMessageDialog(this,
-            "DOCX 章节合并工具（GUI）\n进程内复用合并引擎。\n源章节 → 目标锚点，支持同级/子级插入。\n\n"
-                + "提示：大文档可用「层级」下拉只显示前 N 级；用「搜索」框按标题筛选。",
-            "关于", JOptionPane.INFORMATION_MESSAGE));
+            Messages.get("about.msg"),
+            Messages.get("about.title"), JOptionPane.INFORMATION_MESSAGE));
         helpMenu.add(miAbout);
         // 主题切换菜单：运行时在 FlatLaf Light / Dark 间切换，无需手写颜色代码。
-        JMenu themeMenu = new JMenu("主题");
+        JMenu themeMenu = new JMenu(Messages.get("menu.theme"));
         miThemeLight.addActionListener(e -> applyTheme(false));
         miThemeDark.addActionListener(e -> applyTheme(true));
         themeGroup.add(miThemeLight);
@@ -216,16 +218,29 @@ public class MergeGuiApp extends JFrame {
         miThemeDark.setSelected(dark);
         themeMenu.add(miThemeLight);
         themeMenu.add(miThemeDark);
+        // 语言切换菜单：简体中文 / English（切换后重建界面，保留已打开文档与规则）
+        JMenu langMenu = new JMenu(Messages.get("menu.language"));
+        ButtonGroup langGroup = new ButtonGroup();
+        JRadioButtonMenuItem miZh = new JRadioButtonMenuItem(Messages.get("menu.language.zh"),
+            "zh".equalsIgnoreCase(Messages.getLocale().getLanguage()));
+        JRadioButtonMenuItem miEn = new JRadioButtonMenuItem(Messages.get("menu.language.en"),
+            "en".equalsIgnoreCase(Messages.getLocale().getLanguage()));
+        langGroup.add(miZh);
+        langGroup.add(miEn);
+        miZh.addActionListener(e -> switchLanguage(Locale.SIMPLIFIED_CHINESE));
+        miEn.addActionListener(e -> switchLanguage(Locale.ENGLISH));
+        langMenu.add(miZh);
+        langMenu.add(miEn);
         // 主题已统一交由 FlatLaf 管理：浅色 FlatLightLaf / 深色 FlatDarkLaf。
-        mb.add(fileMenu); mb.add(toolMenu); mb.add(themeMenu); mb.add(helpMenu);
+        mb.add(fileMenu); mb.add(toolMenu); mb.add(themeMenu); mb.add(langMenu); mb.add(helpMenu);
         setJMenuBar(mb);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-            buildDocPanel("源文档（被抽取）", sourceInfo, sourceTreeView,
-                makeBtn("选择源文档...", e -> chooseSource()), normalizeBtn, lintBtn, null, sourceStatus, true,
+            buildDocPanel(Messages.get("doc.source"), sourceInfo, sourceTreeView,
+                makeBtn(Messages.get("btn.chooseSource"), e -> chooseSource()), normalizeBtn, lintBtn, null, sourceStatus, true,
                 buildFilterBar(sourceDepthCombo, sourceSearch, sourceTreeView), sourceLoadBar),
-            buildDocPanel("目标文档（被插入）", targetInfo, targetTreeView,
-                makeBtn("选择目标文档...", e -> chooseTarget()), normalizeTargetBtn, batchBtn, targetLintBtn, targetStatus, false,
+            buildDocPanel(Messages.get("doc.target"), targetInfo, targetTreeView,
+                makeBtn(Messages.get("btn.chooseTarget"), e -> chooseTarget()), normalizeTargetBtn, batchBtn, targetLintBtn, targetStatus, false,
                 buildFilterBar(targetDepthCombo, targetSearch, targetTreeView), targetLoadBar));
         split.setDividerLocation(525);
         split.setResizeWeight(0.5);
@@ -238,27 +253,26 @@ public class MergeGuiApp extends JFrame {
         ruleScroll.setPreferredSize(new Dimension(0, 130));
 
         JPanel rulePanel = new JPanel(new BorderLayout(0, 6));
-        rulePanel.add(new JLabel("合并规则（源树可多选；连续同级章节自动合并为区间规则）"), BorderLayout.NORTH);
+        rulePanel.add(new JLabel(Messages.get("rules.title")), BorderLayout.NORTH);
         rulePanel.add(ruleScroll, BorderLayout.CENTER);
         JPanel ruleBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        ruleBtns.add(makeBtn("+ 添加规则（从树点选）", e -> addRuleFromSelection()));
-        ruleBtns.add(makeBtn("清空规则", e -> { rules.clear(); ruleModel.fireTableDataChanged(); }));
-        ruleBtns.add(makeBtn("保存规则", e -> saveRules()));
-        ruleBtns.add(makeBtn("载入规则", e -> loadRules()));
+        ruleBtns.add(makeBtn(Messages.get("rules.add"), e -> addRuleFromSelection()));
+        ruleBtns.add(makeBtn(Messages.get("rules.clear"), e -> { rules.clear(); ruleModel.fireTableDataChanged(); }));
+        ruleBtns.add(makeBtn(Messages.get("rules.save"), e -> saveRules()));
+        ruleBtns.add(makeBtn(Messages.get("rules.load"), e -> loadRules()));
         rulePanel.add(ruleBtns, BorderLayout.SOUTH);
 
         JPanel outRow = new JPanel(new BorderLayout(6, 0));
-        outRow.add(new JLabel("输出"), BorderLayout.WEST);
-        outputField.setToolTipText("单目标时直接使用该文件名；多目标批量合并时会自动追加 _目标文件名 后缀以避免覆盖");
+        outRow.add(new JLabel(Messages.get("output.label")), BorderLayout.WEST);
+        outputField.setToolTipText(Messages.get("output.tip"));
         outRow.add(outputField, BorderLayout.CENTER);
-        outRow.add(makeBtn("浏览", e -> chooseOutput()), BorderLayout.EAST);
+        outRow.add(makeBtn(Messages.get("output.browse"), e -> chooseOutput()), BorderLayout.EAST);
 
         JPanel runRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         runRow.add(normalizeOnRun);
         runRow.add(lintOnRun);
         lintOnRun.setSelected(true);
-        lintOnRun.setToolTipText("合并前扫描源文档的「误标正文标题」（浅声明+深嵌套），自动降级为"
-            + "正文文本(outlineLvl=9)，从根源防止章节数凭空暴涨");
+        lintOnRun.setToolTipText(Messages.get("check.lintOnRun.tip"));
         runRow.add(targetCountLabel);
         // 主要操作按钮：绿色填充主按钮，白色文字，在 Light/Dark 主题下都醒目。
         // FlatLaf 尊重 setBackground/setForeground/contentAreaFilled，因此重新启用自定义填充。
@@ -279,7 +293,8 @@ public class MergeGuiApp extends JFrame {
         targetLintBtn.addActionListener(e -> runLint(false));
         lintFixBtn.addActionListener(e -> applyLintFix());
         lintSideCombo.addActionListener(e -> refreshLintPanel());
-        lintOnRun.addActionListener(e -> log("合并前自动预检降级: " + (lintOnRun.isSelected() ? "开" : "关")));
+        lintOnRun.addActionListener(e -> log(Messages.get("log.lintAuto",
+            lintOnRun.isSelected() ? Messages.get("common.on") : Messages.get("common.off"))));
         runRow.add(runBtn);
         runRow.add(openOutBtn);
 
@@ -289,7 +304,7 @@ public class MergeGuiApp extends JFrame {
         updateOpenOutputEnabled();
 
         progress.setStringPainted(true);
-        progress.setString("就绪");
+        progress.setString(Messages.get("progress.ready"));
 
         logArea.setEditable(false);
         logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -299,8 +314,8 @@ public class MergeGuiApp extends JFrame {
         // 底部信息区改为「日志 / 预检诊断」双标签页：合并引擎日志与源文档 lint 预检结果分区展示
         // 默认隐藏（日志/诊断面板），可在「工具 → 显示日志与诊断」中开启。
         tabs = new JTabbedPane();
-        tabs.add("日志", logScroll);
-        tabs.add("预检诊断", buildLintPanel());
+        tabs.add(Messages.get("tab.log"), logScroll);
+        tabs.add(Messages.get("tab.lint"), buildLintPanel());
         tabs.setPreferredSize(new Dimension(0, 190));
         tabs.setVisible(showDiagPanel);
 
@@ -327,8 +342,8 @@ public class MergeGuiApp extends JFrame {
         targetDepthCombo.setSelectedIndex(0);
         sourceDepthCombo.addActionListener(e -> { sourceMaxLevel = sourceDepthCombo.getSelectedIndex(); renderTrees(); });
         targetDepthCombo.addActionListener(e -> { targetMaxLevel = targetDepthCombo.getSelectedIndex(); renderTrees(); });
-        sourceDepthCombo.setToolTipText("限制章节树显示的层级，便于浏览大文档");
-        targetDepthCombo.setToolTipText("限制章节树显示的层级，便于浏览大文档");
+        sourceDepthCombo.setToolTipText(Messages.get("filter.depth.tip"));
+        targetDepthCombo.setToolTipText(Messages.get("filter.depth.tip"));
         sourceSearch.getDocument().addDocumentListener(new SimpleDocListener(() -> {
             sourceQuery = sourceSearch.getText(); renderTrees();
         }));
@@ -361,7 +376,7 @@ public class MergeGuiApp extends JFrame {
         overlayBox.setOpaque(true);
         refreshOverlayTheme();
 
-        overlayLabel = new JLabel("正在合并，请稍候…", SwingConstants.CENTER);
+        overlayLabel = new JLabel(Messages.get("overlay.merging"), SwingConstants.CENTER);
         overlayLabel.setFont(overlayLabel.getFont().deriveFont(Font.BOLD, 15f));
         overlayBox.add(overlayLabel, BorderLayout.CENTER);
 
@@ -372,9 +387,9 @@ public class MergeGuiApp extends JFrame {
             if (!merging) return;
             cancelRequested.set(true);
             cancelBtn.setEnabled(false);
-            overlayLabel.setText("正在取消，请稍候…");
+            overlayLabel.setText(Messages.get("overlay.cancelling"));
             if (currentWorker != null) currentWorker.cancel(true);
-            log("用户请求取消合并");
+            log(Messages.get("log.cancelRequested"));
         });
         overlayBox.add(cancelBtn, BorderLayout.SOUTH);
         mergeOverlay.add(overlayBox, new java.awt.GridBagConstraints());
@@ -397,7 +412,7 @@ public class MergeGuiApp extends JFrame {
     private void startMergeUI() {
         merging = true;
         cancelRequested.set(false);
-        overlayLabel.setText("正在合并，请稍候…");
+        overlayLabel.setText(Messages.get("overlay.merging"));
         cancelBtn.setEnabled(true);
         mergeOverlay.setVisible(true);
         for (int i = 0; i < mb.getMenuCount(); i++) mb.getMenu(i).setEnabled(false);
@@ -467,12 +482,12 @@ public class MergeGuiApp extends JFrame {
 
     private JPanel buildFilterBar(JComboBox<String> depth, JTextField search, JTree tree) {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        bar.add(new JLabel("层级:"));
+        bar.add(new JLabel(Messages.get("filter.level")));
         bar.add(depth);
-        bar.add(new JLabel("搜索:"));
+        bar.add(new JLabel(Messages.get("filter.search")));
         bar.add(search);
-        bar.add(makeBtn("展开", e -> expandAll(tree)));
-        bar.add(makeBtn("折叠", e -> collapseAll(tree)));
+        bar.add(makeBtn(Messages.get("filter.expand"), e -> expandAll(tree)));
+        bar.add(makeBtn(Messages.get("filter.collapse"), e -> collapseAll(tree)));
         return bar;
     }
 
@@ -506,12 +521,12 @@ public class MergeGuiApp extends JFrame {
         if (lintSide == 0) {
             lintModel.fireTableDataChanged();
             lintSummary.setForeground(Color.GRAY);
-            lintSummary.setText("尚未预检（点击「预检源文档」）");
+            lintSummary.setText(Messages.get("lint.summary.none"));
             lintFixBtn.setEnabled(false);
         }
         lintBtn.setEnabled(true);
         sourceStatus.setText(" ");
-        log("已选择源文档: " + f.getName());
+        log(Messages.get("log.sourceSelected", f.getName()));
         loadTree(f.toPath(), true);
         RecentsStore.addSource(f.getAbsolutePath());
         refreshRecents();
@@ -529,11 +544,11 @@ public class MergeGuiApp extends JFrame {
         if (lintSide == 1) {
             lintModel.fireTableDataChanged();
             lintSummary.setForeground(Color.GRAY);
-            lintSummary.setText("尚未预检（点击「预检目标文档」）");
+            lintSummary.setText(Messages.get("lint.summary.none.target"));
             lintFixBtn.setEnabled(false);
         }
         targetLintBtn.setEnabled(true);
-        log("已选择目标文档: " + f.getName());
+        log(Messages.get("log.targetSelected", f.getName()));
         loadTree(f.toPath(), false);
         RecentsStore.addTarget(f.getAbsolutePath());
         refreshRecents();
@@ -550,7 +565,7 @@ public class MergeGuiApp extends JFrame {
         if (menu == null) return;
         menu.removeAll();
         if (entries.isEmpty()) {
-            JMenuItem empty = new JMenuItem("(无记录)");
+            JMenuItem empty = new JMenuItem(Messages.get("recents.empty"));
             empty.setEnabled(false);
             menu.add(empty);
             return;
@@ -579,7 +594,7 @@ public class MergeGuiApp extends JFrame {
     private void addBatchTargets() {
         JFileChooser fc = new JFileChooser();
         fc.setMultiSelectionEnabled(true);
-        fc.setFileFilter(new FileNameExtensionFilter("Word 文档 (*.docx)", "docx"));
+        fc.setFileFilter(new FileNameExtensionFilter(Messages.get("dlg.filter.docx"), "docx"));
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             for (File f : fc.getSelectedFiles()) {
                 Path p = f.toPath();
@@ -590,13 +605,14 @@ public class MergeGuiApp extends JFrame {
             }
             updateTargetCount();
             refreshRecents();
-            log("已添加批量目标: " + batchTargets.size() + " 个");
+            log(Messages.get("log.batchAdded", batchTargets.size()));
         }
     }
 
     private void updateTargetCount() {
         int n = (targetPath != null ? 1 : 0) + batchTargets.size();
-        targetCountLabel.setText("目标: " + n + (n > 1 ? "（批量）" : ""));
+        targetCountLabel.setText(n > 1 ? Messages.get("target.count.batch", n)
+                                       : Messages.get("target.count", n));
     }
 
     private static String stem(Path p) {
@@ -606,8 +622,8 @@ public class MergeGuiApp extends JFrame {
 
     private void chooseOutput() {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("选择输出文件");
-        fc.setFileFilter(new FileNameExtensionFilter("Word 文档 (*.docx)", "docx"));
+        fc.setDialogTitle(Messages.get("dlg.output.title"));
+        fc.setFileFilter(new FileNameExtensionFilter(Messages.get("dlg.filter.docx"), "docx"));
         fc.setSelectedFile(new File(outputField.getText()));
         if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             String p = fc.getSelectedFile().getAbsolutePath();
@@ -618,7 +634,7 @@ public class MergeGuiApp extends JFrame {
 
     private File pickDocx() {
         JFileChooser fc = new JFileChooser();
-        fc.setFileFilter(new FileNameExtensionFilter("Word 文档 (*.docx)", "docx"));
+        fc.setFileFilter(new FileNameExtensionFilter(Messages.get("dlg.filter.docx"), "docx"));
         return fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION ? fc.getSelectedFile() : null;
     }
 
@@ -631,10 +647,10 @@ public class MergeGuiApp extends JFrame {
     // ===================== 加载章节树 =====================
 
     private void loadTree(Path file, boolean isSource) {
-        (isSource ? sourceInfo : targetInfo).setText("分析中…");
+        (isSource ? sourceInfo : targetInfo).setText(Messages.get("load.analyzing"));
         JProgressBar bar = isSource ? sourceLoadBar : targetLoadBar;
         bar.setIndeterminate(true);
-        bar.setString("正在加载 " + (isSource ? "源" : "目标") + "文档…");
+        bar.setString(Messages.get("load.bar", sideName(isSource)));
         bar.setVisible(true);
         new LoadWorker(file, isSource).execute();
     }
@@ -662,7 +678,7 @@ public class MergeGuiApp extends JFrame {
             JProgressBar bar = isSource ? sourceLoadBar : targetLoadBar;
             bar.setIndeterminate(false);
             bar.setValue(pct);
-            bar.setString("正在分析 " + (isSource ? "源" : "目标") + "文档  " + pct + "%");
+            bar.setString(Messages.get("load.progress", sideName(isSource), pct));
         }
         @Override
         protected void done() {
@@ -673,28 +689,29 @@ public class MergeGuiApp extends JFrame {
 
                 int count = countHeadings(root);
                 JLabel info = isSource ? sourceInfo : targetInfo;
-                info.setText(file.getFileName() + "  ·  " + humanSize(file.toFile().length())
-                    + "  ·  " + count + " 章节");
+                info.setText(Messages.get("doc.info.fmt", file.getFileName(),
+                    humanSize(file.toFile().length()), count));
                 JLabel status = isSource ? sourceStatus : targetStatus;
                 JButton normBtn = isSource ? normalizeBtn : normalizeTargetBtn;
                 if (count == 0) {
                     status.setForeground(Color.RED);
-                    status.setText("未检测到标题：请点击「规范化" + (isSource ? "源" : "目标") + "文档」后再选章节");
+                    status.setText(Messages.get("status.noHeading", sideName(isSource)));
                     normBtn.setEnabled(true);
                 } else {
                     status.setForeground(Color.GRAY);
                     status.setText(" ");
                     normBtn.setEnabled(false);
                 }
-                log((isSource ? "源" : "目标") + "章节分析完成：" + count + " 个章节");
+                log(isSource ? Messages.get("log.sourceAnalyzed", count)
+                                 : Messages.get("log.targetAnalyzed", count));
             } catch (Exception e) {
-                (isSource ? sourceInfo : targetInfo).setText("分析失败");
-                log("分析失败: " + e.getMessage());
+                (isSource ? sourceInfo : targetInfo).setText(Messages.get("load.failed"));
+                log(Messages.get("load.analyzeFailed", e.getMessage()));
             }
             JProgressBar bar = isSource ? sourceLoadBar : targetLoadBar;
             bar.setIndeterminate(false);
             bar.setValue(100);
-            bar.setString("分析完成");
+            bar.setString(Messages.get("load.done"));
             bar.setVisible(false);
         }
     }
@@ -702,10 +719,10 @@ public class MergeGuiApp extends JFrame {
     /** 按当前层级/搜索过滤重新渲染两棵树 */
     private void renderTrees() {
         if (sourceRoot != null) {
-            setTreeModel(sourceTreeView, sourceRoot, sourceMaxLevel, sourceQuery, "源文档");
+            setTreeModel(sourceTreeView, sourceRoot, sourceMaxLevel, sourceQuery, Messages.get("tree.sourceRoot"));
         }
         if (targetRoot != null) {
-            setTreeModel(targetTreeView, targetRoot, targetMaxLevel, targetQuery, "目标文档");
+            setTreeModel(targetTreeView, targetRoot, targetMaxLevel, targetQuery, Messages.get("tree.targetRoot"));
         }
     }
 
@@ -761,7 +778,7 @@ public class MergeGuiApp extends JFrame {
     // ===================== 规范化 =====================
 
     private static String formatNodeText(SectionNode n) {
-        if (n.getHeadingLevel() <= 0) return "[前言]";
+        if (n.getHeadingLevel() <= 0) return Messages.get("format.preamble");
         String sn = n.getSectionNumber();
         String text = n.getHeadingText();
         if (text == null || text.trim().isEmpty()) return sn == null ? "" : sn;
@@ -776,10 +793,10 @@ public class MergeGuiApp extends JFrame {
     }
 
     private void normalizeSource() {
-        if (sourcePath == null) { JOptionPane.showMessageDialog(this, "请先选择源文档"); return; }
+        if (sourcePath == null) { JOptionPane.showMessageDialog(this, Messages.get("msg.selectSourceFirst")); return; }
         normalizeBtn.setEnabled(false);
         sourceStatus.setForeground(Color.GRAY);
-        sourceStatus.setText("规范化中…");
+        sourceStatus.setText(Messages.get("norm.running"));
         new SwingWorker<Path, Void>() {
             @Override protected Path doInBackground() throws Exception {
                 Path tmp = Paths.get(System.getProperty("java.io.tmpdir"), "docx_merger_gui_norm",
@@ -794,19 +811,19 @@ public class MergeGuiApp extends JFrame {
                     effectiveSourcePath = tmp;
                     normalizeOnRun.setSelected(true);
                     sourceStatus.setForeground(new Color(0x3B, 0x6D, 0x11));
-                    sourceStatus.setText("已规范化（临时文件）");
-                    log("源文档已规范化 -> " + tmp.getFileName());
+                    sourceStatus.setText(Messages.get("norm.done"));
+                    log(Messages.get("log.sourceNormalized", tmp.getFileName()));
                     closeLintDoc();
                     sourceFindings.clear();
                     lintModel.fireTableDataChanged();
                     lintSummary.setForeground(Color.GRAY);
-                    lintSummary.setText("已规范化，建议重新预检");
+                    lintSummary.setText(Messages.get("lint.summary.normalized"));
                     lintFixBtn.setEnabled(false);
                     loadTree(tmp, true);
                 } catch (Exception e) {
                     sourceStatus.setForeground(Color.RED);
-                    sourceStatus.setText("规范化失败");
-                    log("规范化失败: " + e.getMessage());
+                    sourceStatus.setText(Messages.get("norm.failed"));
+                    log(Messages.get("norm.failed.log", e.getMessage()));
                     normalizeBtn.setEnabled(true);
                 }
             }
@@ -814,10 +831,10 @@ public class MergeGuiApp extends JFrame {
     }
 
     private void normalizeTarget() {
-        if (targetPath == null) { JOptionPane.showMessageDialog(this, "请先选择目标文档"); return; }
+        if (targetPath == null) { JOptionPane.showMessageDialog(this, Messages.get("msg.selectTargetFirst")); return; }
         normalizeTargetBtn.setEnabled(false);
         targetStatus.setForeground(Color.GRAY);
-        targetStatus.setText("规范化中…");
+        targetStatus.setText(Messages.get("norm.running"));
         new SwingWorker<Path, Void>() {
             @Override protected Path doInBackground() throws Exception {
                 Path tmp = Paths.get(System.getProperty("java.io.tmpdir"), "docx_merger_gui_norm",
@@ -831,13 +848,13 @@ public class MergeGuiApp extends JFrame {
                     Path tmp = get();
                     effectiveTargetPath = tmp;
                     targetStatus.setForeground(new Color(0x3B, 0x6D, 0x11));
-                    targetStatus.setText("已规范化（临时文件）");
-                    log("目标文档已规范化 -> " + tmp.getFileName());
+                    targetStatus.setText(Messages.get("norm.done"));
+                    log(Messages.get("log.targetNormalized", tmp.getFileName()));
                     loadTree(tmp, false);
                 } catch (Exception e) {
                     targetStatus.setForeground(Color.RED);
-                    targetStatus.setText("规范化失败");
-                    log("规范化失败: " + e.getMessage());
+                    targetStatus.setText(Messages.get("norm.failed"));
+                    log(Messages.get("norm.failed.log", e.getMessage()));
                     normalizeTargetBtn.setEnabled(true);
                 }
             }
@@ -847,25 +864,25 @@ public class MergeGuiApp extends JFrame {
     // ===================== 规则 =====================
 
     private void addRuleFromSelection() {
-        if (sourceRoot == null) { JOptionPane.showMessageDialog(this, "请先选择并分析源文档"); return; }
-        if (targetPath == null) { JOptionPane.showMessageDialog(this, "请先选择目标文档"); return; }
+        if (sourceRoot == null) { JOptionPane.showMessageDialog(this, Messages.get("msg.selectAnalyzedSource")); return; }
+        if (targetPath == null) { JOptionPane.showMessageDialog(this, Messages.get("msg.selectTargetFirst")); return; }
 
         TreePath[] srcPaths = sourceTreeView.getSelectionPaths();
         if (srcPaths == null || srcPaths.length == 0) {
-            JOptionPane.showMessageDialog(this, "请在左侧源树中选择至少一个章节"); return;
+            JOptionPane.showMessageDialog(this, Messages.get("msg.selectAtLeastOne")); return;
         }
         TreePath tgtPath = targetTreeView.getSelectionPath();
-        if (tgtPath == null) { JOptionPane.showMessageDialog(this, "请在右侧目标树中选择一个插入锚点"); return; }
+        if (tgtPath == null) { JOptionPane.showMessageDialog(this, Messages.get("msg.selectAnchor")); return; }
 
         List<SectionNode> srcNodes = new ArrayList<>();
         for (TreePath tp : srcPaths) {
             Object uo = ((DefaultMutableTreeNode) tp.getLastPathComponent()).getUserObject();
             if (uo instanceof SectionNode && ((SectionNode) uo).getHeadingLevel() > 0) srcNodes.add((SectionNode) uo);
         }
-        if (srcNodes.isEmpty()) { JOptionPane.showMessageDialog(this, "源树选择项不是有效章节"); return; }
+        if (srcNodes.isEmpty()) { JOptionPane.showMessageDialog(this, Messages.get("msg.invalidSourceSel")); return; }
         Object tuo = ((DefaultMutableTreeNode) tgtPath.getLastPathComponent()).getUserObject();
         if (!(tuo instanceof SectionNode) || ((SectionNode) tuo).getHeadingLevel() == 0) {
-            JOptionPane.showMessageDialog(this, "请选择有效目标章节作为锚点"); return;
+            JOptionPane.showMessageDialog(this, Messages.get("msg.invalidTargetAnchor")); return;
         }
         SectionNode tgt = (SectionNode) tuo;
 
@@ -884,13 +901,14 @@ public class MergeGuiApp extends JFrame {
         }
         coalesceRules();
         ruleModel.fireTableDataChanged();
-        log("添加规则: 源 " + String.join("/", nums) + " -> 目标 " + tgt.getSectionNumber()
-            + " (" + (mode == MergeRule.InsertMode.SIBLING ? "同级" : "子级") + ")");
+        log(Messages.get("log.ruleAdded", String.join("/", nums), tgt.getSectionNumber(),
+            mode == MergeRule.InsertMode.SIBLING ? Messages.get("rules.mode.sibling")
+                                                 : Messages.get("rules.mode.child")));
     }
 
     private MergeRule.InsertMode promptMode() {
-        Object[] opts = { "同级插入 (sibling)", "子级插入 (child)" };
-        int c = JOptionPane.showOptionDialog(this, "选择插入模式：", "插入模式",
+        Object[] opts = { Messages.get("dlg.mode.sibling"), Messages.get("dlg.mode.child") };
+        int c = JOptionPane.showOptionDialog(this, Messages.get("dlg.mode.msg"), Messages.get("dlg.mode.title"),
             JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
         if (c == 0) return MergeRule.InsertMode.SIBLING;
         if (c == 1) return MergeRule.InsertMode.CHILD;
@@ -906,9 +924,9 @@ public class MergeGuiApp extends JFrame {
             try {
                 int av = Integer.parseInt(a.substring(pre.length()));
                 int bv = Integer.parseInt(b.substring(pre.length()));
-                return "（区间 " + av + "–" + bv + "）";
+                return Messages.get("rule.range", av, bv);
             } catch (NumberFormatException e) {
-                return "（区间）";
+                return Messages.get("rule.range.short");
             }
         }
         for (SectionNode n : srcNodes) if (n.getSectionNumber().equals(num)) return n.getHeadingText();
@@ -1030,17 +1048,17 @@ public class MergeGuiApp extends JFrame {
         int[] e1 = rangeEnds(last.sourceNumber, p1);
         String[] p2 = new String[1];
         int[] e2 = rangeEnds(r.sourceNumber, p2);
-        String title = "（区间 " + e1[0] + "–" + e2[1] + "）";
+        String title = Messages.get("rule.range", e1[0], e2[1]);
         return new GuiRule(range, title, last.targetNumber, last.targetTitle, last.mode);
     }
 
     // ===================== 规则保存 / 载入 =====================
 
     private void saveRules() {
-        if (rules.isEmpty()) { JOptionPane.showMessageDialog(this, "当前没有规则可保存"); return; }
+        if (rules.isEmpty()) { JOptionPane.showMessageDialog(this, Messages.get("msg.noRuleToSave")); return; }
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("保存合并规则");
-        fc.setFileFilter(new FileNameExtensionFilter("规则配置 (*.json)", "json"));
+        fc.setDialogTitle(Messages.get("dlg.saveRules.title"));
+        fc.setFileFilter(new FileNameExtensionFilter(Messages.get("dlg.filter.rules"), "json"));
         fc.setSelectedFile(new File("merge-rules.json"));
         if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             try {
@@ -1056,17 +1074,17 @@ public class MergeGuiApp extends JFrame {
                         new java.io.FileOutputStream(fc.getSelectedFile()), StandardCharsets.UTF_8)) {
                     w.write(json);
                 }
-                log("规则已保存: " + fc.getSelectedFile().getName() + "（" + entries.size() + " 条）");
+                log(Messages.get("log.rulesSaved", fc.getSelectedFile().getName(), entries.size()));
             } catch (Exception e) {
-                log("保存失败: " + e.getMessage());
+                log(Messages.get("log.saveFailed", e.getMessage()));
             }
         }
     }
 
     private void loadRules() {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("载入合并规则");
-        fc.setFileFilter(new FileNameExtensionFilter("规则配置 (*.json)", "json"));
+        fc.setDialogTitle(Messages.get("dlg.loadRules.title"));
+        fc.setFileFilter(new FileNameExtensionFilter(Messages.get("dlg.filter.rules"), "json"));
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             try {
                 RuleConfigIO.RuleConfig cfg = RuleConfigIO.fromJson(fc.getSelectedFile());
@@ -1088,11 +1106,12 @@ public class MergeGuiApp extends JFrame {
                 }
                 coalesceRules();
                 ruleModel.fireTableDataChanged();
-                String msg = "规则已载入: " + rules.size() + " 条";
-                if (reopened) msg += "（已自动重开记录的源/目标文档）";
+                String msg = reopened
+                    ? Messages.get("log.rulesLoadedReopened", rules.size())
+                    : Messages.get("log.rulesLoaded", rules.size());
                 log(msg);
             } catch (Exception e) {
-                log("载入失败: " + e.getMessage());
+                log(Messages.get("log.loadFailed", e.getMessage()));
             }
         }
     }
@@ -1101,17 +1120,17 @@ public class MergeGuiApp extends JFrame {
 
     private void runMerge() {
         if (effectiveSourcePath == null) {
-            JOptionPane.showMessageDialog(this, "请先选择源文档"); return;
+            JOptionPane.showMessageDialog(this, Messages.get("msg.selectSourceFirst")); return;
         }
         List<Path> allTargets = new ArrayList<>();
         if (effectiveTargetPath != null) allTargets.add(effectiveTargetPath);
         allTargets.addAll(batchTargets);
         if (allTargets.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "请先选择目标文档或批量目标"); return;
+            JOptionPane.showMessageDialog(this, Messages.get("msg.needTarget")); return;
         }
-        if (rules.isEmpty()) { JOptionPane.showMessageDialog(this, "请先添加至少一条合并规则"); return; }
+        if (rules.isEmpty()) { JOptionPane.showMessageDialog(this, Messages.get("msg.needRule")); return; }
         String out = outputField.getText().trim();
-        if (out.isEmpty()) { JOptionPane.showMessageDialog(this, "请指定输出文件"); return; }
+        if (out.isEmpty()) { JOptionPane.showMessageDialog(this, Messages.get("msg.needOutput")); return; }
 
         // 规则按 (目标锚点+模式) 分组，组间反向保持顺序
         Map<String, List<GuiRule>> groups = new LinkedHashMap<>();
@@ -1150,8 +1169,8 @@ public class MergeGuiApp extends JFrame {
 
         startMergeUI();
         progress.setIndeterminate(true);
-        progress.setString("合并中…");
-        log("==== 开始合并（" + plans.size() + " 个目标）====");
+        progress.setString(Messages.get("merge.running"));
+        log(Messages.get("log.mergeStart", plans.size()));
         for (MergePlan p : plans) {
             log("→ " + p.getTargetFile().getFileName() + "  <-  " + effectiveSourcePath.getFileName());
         }
@@ -1177,7 +1196,7 @@ public class MergeGuiApp extends JFrame {
                     SwingUtilities.invokeLater(() -> {
                         progress.setIndeterminate(false);
                         progress.setValue(fp);
-                        progress.setString("目标 " + (tiF + 1) + "/" + n + "  " + msg + "  " + fp + "%");
+                        progress.setString(Messages.get("merge.progress", tiF + 1, n, msg, fp));
                     });
                 }, cancelRequested);
             }
@@ -1194,13 +1213,13 @@ public class MergeGuiApp extends JFrame {
             } catch (java.util.concurrent.ExecutionException e) {
                 Throwable cause = e.getCause() != null ? e.getCause() : e;
                 if (!cancelled) {
-                    progress.setString("合并失败");
-                    log("合并失败: " + cause.getMessage());
+                    progress.setString(Messages.get("merge.failed"));
+                    log(Messages.get("merge.failed.log", cause.getMessage()));
                 }
             } catch (Exception e) {
                 if (!cancelled) {
-                    progress.setString("合并失败");
-                    log("合并失败: " + e.getMessage());
+                    progress.setString(Messages.get("merge.failed"));
+                    log(Messages.get("merge.failed.log", e.getMessage()));
                 }
             }
             if (cancelled) {
@@ -1209,19 +1228,20 @@ public class MergeGuiApp extends JFrame {
                 for (MergePlan p : plans) {
                     if (p.getOutputFile().toFile().exists()) { anyOutput = true; break; }
                 }
-                progress.setString(anyOutput ? "已取消（部分输出文件可能已生成）" : "已取消（未生成输出文件）");
-                log("==== 合并已取消 ====");
+                progress.setString(anyOutput ? Messages.get("merge.cancelled.partial")
+                                                  : Messages.get("merge.cancelled.none"));
+                log(Messages.get("log.mergeCancelled"));
             } else {
                 double mb = 0;
                 for (MergePlan p : plans) {
                     Path o = p.getOutputFile();
                     if (o.toFile().exists()) mb += o.toFile().length() / (1024.0 * 1024.0);
                 }
-                String msg = "合并成功！" + plans.size() + " 个目标，耗时 "
-                    + String.format("%.1f", ms / 1000.0) + " s，总产物 " + String.format("%.1f", mb) + " MB";
+                String msg = Messages.get("merge.success", plans.size(),
+                    String.format("%.1f", ms / 1000.0), String.format("%.1f", mb));
                 progress.setString(msg);
-                log("==== " + msg + " ====");
-                for (MergePlan p : plans) log("输出: " + p.getOutputFile());
+                log(Messages.get("log.mergeSuccess", msg));
+                for (MergePlan p : plans) log(Messages.get("log.mergeOutput", p.getOutputFile()));
             }
             currentWorker = null;
             endMergeUI();
@@ -1249,7 +1269,8 @@ public class MergeGuiApp extends JFrame {
         }
         refreshOverlayTheme();
         saveThemePref(dark);
-        log("已切换到" + (dark ? "深色（FlatLaf Dark）" : "浅色（FlatLaf Light）") + "主题");
+        log(Messages.get("log.themeChanged",
+            dark ? Messages.get("menu.theme.dark") : Messages.get("menu.theme.light")));
     }
 
     private static boolean loadThemePref() {
@@ -1267,6 +1288,105 @@ public class MergeGuiApp extends JFrame {
             THEME_PREF.toFile().getParentFile().mkdirs();
             Files.write(THEME_PREF, (dark ? "dark" : "light").getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {}
+    }
+
+    // ===================== 多语言切换 =====================
+
+    /** 源/目标侧的名称（用于动态文案），随当前语言。 */
+    private static String sideName(boolean isSource) {
+        return Messages.get(isSource ? "lint.side.source" : "lint.side.target");
+    }
+
+    /** 切换语言：保存界面状态 → 用新 Locale 重建整个窗口，保留已打开的文档与规则。 */
+    private void switchLanguage(Locale l) {
+        if (l.equals(Messages.getLocale())) return;
+        State s = new State();
+        s.sourcePath = sourcePath;
+        s.effectiveSourcePath = effectiveSourcePath;
+        s.targetPath = targetPath;
+        s.effectiveTargetPath = effectiveTargetPath;
+        s.batchTargets = new ArrayList<>(batchTargets);
+        s.rules = new ArrayList<>();
+        for (GuiRule r : rules) {
+            s.rules.add(new GuiRule(r.sourceNumber, r.sourceTitle,
+                r.targetNumber, r.targetTitle, r.mode));
+        }
+        s.sourceRoot = sourceRoot;
+        s.targetRoot = targetRoot;
+        s.sourceMaxLevel = sourceMaxLevel;
+        s.targetMaxLevel = targetMaxLevel;
+        s.sourceQuery = sourceQuery;
+        s.targetQuery = targetQuery;
+        s.lintSide = lintSide;
+        s.showDiagPanel = showDiagPanel;
+        s.logText = logArea.getText();
+        s.sourceFindings = new ArrayList<>(sourceFindings);
+        s.targetFindings = new ArrayList<>(targetFindings);
+        s.sourceStatusText = sourceStatus.getText();
+        s.targetStatusText = targetStatus.getText();
+        State.saved = s;
+
+        dispose();
+        Messages.setLocale(l);
+        SwingUtilities.invokeLater(() -> {
+            MergeGuiApp app = new MergeGuiApp();
+            app.restoreState();
+            app.attachLogAppender();
+            app.setLocationRelativeTo(null);
+            app.setVisible(true);
+        });
+    }
+
+    /** 重建窗口后恢复语言切换前保存的状态。 */
+    private void restoreState() {
+        State s = State.saved;
+        if (s == null) return;
+        sourcePath = s.sourcePath;
+        effectiveSourcePath = s.effectiveSourcePath;
+        targetPath = s.targetPath;
+        effectiveTargetPath = s.effectiveTargetPath;
+        batchTargets.addAll(s.batchTargets);
+        rules.clear();
+        rules.addAll(s.rules);
+        ruleModel.fireTableDataChanged();
+        sourceRoot = s.sourceRoot;
+        targetRoot = s.targetRoot;
+        sourceMaxLevel = s.sourceMaxLevel;
+        targetMaxLevel = s.targetMaxLevel;
+        sourceQuery = s.sourceQuery;
+        targetQuery = s.targetQuery;
+        lintSide = s.lintSide;
+        showDiagPanel = s.showDiagPanel;
+        if (miShowDiag != null) miShowDiag.setSelected(showDiagPanel);
+        if (tabs != null) tabs.setVisible(showDiagPanel);
+        logArea.setText(s.logText);
+        sourceFindings.addAll(s.sourceFindings);
+        targetFindings.addAll(s.targetFindings);
+        sourceStatus.setText(s.sourceStatusText);
+        targetStatus.setText(s.targetStatusText);
+        refreshRecents();
+        updateTargetCount();
+        renderTrees();
+        if (!sourceFindings.isEmpty() || !targetFindings.isEmpty()) refreshLintPanel();
+        updateOpenOutputEnabled();
+        log(Messages.get("lang.switch." + Messages.getLocale().getLanguage()));
+    }
+
+    /** 语言切换时跨实例传递的界面状态。 */
+    private static class State {
+        static State saved;
+        Path sourcePath, effectiveSourcePath, targetPath, effectiveTargetPath;
+        List<Path> batchTargets = new ArrayList<>();
+        List<GuiRule> rules = new ArrayList<>();
+        SectionNode sourceRoot, targetRoot;
+        int sourceMaxLevel, targetMaxLevel;
+        String sourceQuery = "", targetQuery = "";
+        int lintSide;
+        boolean showDiagPanel;
+        String logText = "";
+        List<LintFinding> sourceFindings = new ArrayList<>();
+        List<LintFinding> targetFindings = new ArrayList<>();
+        String sourceStatusText = " ", targetStatusText = " ";
     }
 
     // ===================== 日志 / 工具 =====================
@@ -1296,26 +1416,26 @@ public class MergeGuiApp extends JFrame {
     private void openOutputDir() {
         String out = outputField.getText().trim();
         if (out.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "输出路径为空。", "无法打开目录",
+            JOptionPane.showMessageDialog(this, Messages.get("dlg.openDir.empty"), Messages.get("dlg.openDir.title"),
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
         File dir = new File(out).getParentFile();
         if (dir == null || !dir.exists()) {
             JOptionPane.showMessageDialog(this,
-                "输出目录不存在：\n" + (dir == null ? out : dir.getAbsolutePath()),
-                "无法打开目录", JOptionPane.WARNING_MESSAGE);
-            log("打开输出目录失败：目录不存在 " + (dir == null ? out : dir.getAbsolutePath()));
+                Messages.get("dlg.openDir.missing", dir == null ? out : dir.getAbsolutePath()),
+                Messages.get("dlg.openDir.title"), JOptionPane.WARNING_MESSAGE);
+            log(Messages.get("log.openDirFail", dir == null ? out : dir.getAbsolutePath()));
             return;
         }
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(dir);
-                log("已打开输出目录：" + dir.getAbsolutePath());
+                log(Messages.get("log.openDirOk", dir.getAbsolutePath()));
                 return;
             }
         } catch (Exception e) {
-            log("Desktop.open 失败（" + e.getClass().getSimpleName() + ": " + e.getMessage() + "），尝试资源管理器兜底");
+            log(Messages.get("log.desktopOpenFail", e.getClass().getSimpleName() + ": " + e.getMessage()));
         }
         // 兜底：直接调系统资源管理器。Windows 用 explorer，macOS 用 open，Linux 尝试 xdg-open
         try {
@@ -1329,12 +1449,12 @@ public class MergeGuiApp extends JFrame {
                 pb = new ProcessBuilder("xdg-open", dir.getAbsolutePath());
             }
             pb.start();
-            log("已通过系统资源管理器打开：" + dir.getAbsolutePath());
+            log(Messages.get("log.openDirOk2", dir.getAbsolutePath()));
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
-                "无法打开输出目录：\n" + dir.getAbsolutePath() + "\n\n" + e.getMessage(),
-                "打开目录失败", JOptionPane.ERROR_MESSAGE);
-            log("打开输出目录失败：" + e.getMessage());
+                Messages.get("dlg.openDir.fail", dir.getAbsolutePath(), e.getMessage()),
+                Messages.get("dlg.openDir.title2"), JOptionPane.ERROR_MESSAGE);
+            log(Messages.get("log.openDirFail2", e.getMessage()));
         }
     }
 
@@ -1347,7 +1467,7 @@ public class MergeGuiApp extends JFrame {
             ok = dir != null && dir.exists();
         }
         openOutBtn.setEnabled(ok);
-        openOutBtn.setToolTipText(ok ? "在系统文件管理器中打开输出目录" : "请先设置有效的输出路径");
+        openOutBtn.setToolTipText(ok ? Messages.get("btn.openOutput.tip") : Messages.get("btn.openOutput.tip.disabled"));
     }
 
     private static String humanSize(long bytes) {
@@ -1363,7 +1483,7 @@ public class MergeGuiApp extends JFrame {
     private JPanel buildLintPanel() {
         JPanel p = new JPanel(new BorderLayout(0, 6));
         JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        head.add(new JLabel("诊断对象:"));
+        head.add(new JLabel(Messages.get("lint.side.label")));
         head.add(lintSideCombo);
         head.add(lintSummary);
         head.add(lintFixBtn);
@@ -1409,9 +1529,9 @@ public class MergeGuiApp extends JFrame {
         List<LintFinding> fs = currentFindings();
         long warn = fs.stream().filter(f -> f.severity == LintFinding.Severity.WARNING).count();
         long info = fs.size() - warn;
-        String side = lintSide == 0 ? "源文档" : "目标文档";
+        String side = sideName(lintSide == 0);
         lintSummary.setForeground(warn > 0 ? new Color(0xC0, 0x39, 0x2B) : new Color(0x3B, 0x6D, 0x11));
-        lintSummary.setText(String.format("%s：发现 %d 处（%d 误标正文标题 / %d 提示）", side, fs.size(), warn, info));
+        lintSummary.setText(Messages.get("lint.summary.fmt", side, fs.size(), warn, info));
         lintFixBtn.setEnabled(warn > 0);
     }
 
@@ -1420,14 +1540,15 @@ public class MergeGuiApp extends JFrame {
         Path src = isSource
             ? (effectiveSourcePath != null ? effectiveSourcePath : sourcePath)
             : (effectiveTargetPath != null ? effectiveTargetPath : targetPath);
-        if (src == null) { JOptionPane.showMessageDialog(this, "请先选择" + (isSource ? "源" : "目标") + "文档"); return; }
+        if (src == null) { JOptionPane.showMessageDialog(this,
+            isSource ? Messages.get("msg.selectSourceFirst") : Messages.get("msg.selectTargetFirst")); return; }
         JButton btn = isSource ? lintBtn : targetLintBtn;
-        String side = isSource ? "源文档" : "目标文档";
+        String side = sideName(isSource);
         btn.setEnabled(false);
         boolean show = (isSource ? lintSide == 0 : lintSide == 1);
         if (show) {
             lintSummary.setForeground(Color.GRAY);
-            lintSummary.setText(side + "预检中…");
+            lintSummary.setText(Messages.get("lint.summary.running", side));
         }
         new SwingWorker<Void, Void>() {
             @Override
@@ -1451,14 +1572,14 @@ public class MergeGuiApp extends JFrame {
                     if (isSource) closeLintDoc(); else closeTargetLintDoc();
                     if (show) {
                         lintSummary.setForeground(Color.RED);
-                        lintSummary.setText(side + "预检失败: " + e.getMessage());
+                        lintSummary.setText(Messages.get("lint.summary.failed", side, e.getMessage()));
                     }
                     return;
                 }
                 List<LintFinding> fs = isSource ? sourceFindings : targetFindings;
                 long warn = fs.stream().filter(f -> f.severity == LintFinding.Severity.WARNING).count();
                 long info = fs.size() - warn;
-                log(side + "预检完成：" + fs.size() + " 处（" + warn + " 警告 / " + info + " 提示）");
+                log(Messages.get("lint.done.fmt", side, fs.size(), warn, info));
                 if (show) refreshLintPanel();
             }
         }.execute();
@@ -1469,15 +1590,15 @@ public class MergeGuiApp extends JFrame {
         boolean isSource = lintSide == 0;
         XWPFDocument doc = isSource ? sourceLintDoc : targetLintDoc;
         List<LintFinding> fs = isSource ? sourceFindings : targetFindings;
-        String side = isSource ? "源文档" : "目标文档";
-        if (doc == null) { JOptionPane.showMessageDialog(this, "请先预检" + side); return; }
+        String side = sideName(isSource);
+        if (doc == null) { JOptionPane.showMessageDialog(this, Messages.get("msg.needLintFirst", side)); return; }
         long warn = fs.stream().filter(f -> f.severity == LintFinding.Severity.WARNING).count();
-        if (warn == 0) { JOptionPane.showMessageDialog(this, "没有需要降级的误标标题"); return; }
+        if (warn == 0) { JOptionPane.showMessageDialog(this, Messages.get("msg.noDowngrade")); return; }
         lintFixBtn.setEnabled(false);
         boolean show = (isSource ? lintSide == 0 : lintSide == 1);
         if (show) {
             lintSummary.setForeground(Color.GRAY);
-            lintSummary.setText("降级中…");
+            lintSummary.setText(Messages.get("lint.downgrading"));
         }
         new SwingWorker<Path, Void>() {
             @Override
@@ -1494,7 +1615,7 @@ public class MergeGuiApp extends JFrame {
                 }
                 doc.close();
                 if (isSource) sourceLintDoc = null; else targetLintDoc = null;
-                log("已降级 " + fixed + " 处误标正文标题 -> " + tmp.getFileName());
+                log(Messages.get("log.downgraded", fixed, tmp.getFileName()));
                 return tmp;
             }
             @Override
@@ -1505,19 +1626,19 @@ public class MergeGuiApp extends JFrame {
                         effectiveSourcePath = tmp;
                         normalizeOnRun.setSelected(true);
                         sourceStatus.setForeground(new Color(0x3B, 0x6D, 0x11));
-                        sourceStatus.setText("已降级误标（临时文件）");
+                        sourceStatus.setText(Messages.get("status.downgraded"));
                         loadTree(tmp, true);
                     } else {
                         effectiveTargetPath = tmp;
                         targetStatus.setForeground(new Color(0x3B, 0x6D, 0x11));
-                        targetStatus.setText("已降级误标（临时文件）");
+                        targetStatus.setText(Messages.get("status.downgraded"));
                         loadTree(tmp, false);
                     }
                     runLint(isSource); // 重新预检验证膨胀已消除
                 } catch (Exception e) {
                     if (show) {
                         lintSummary.setForeground(Color.RED);
-                        lintSummary.setText("降级失败: " + e.getMessage());
+                        lintSummary.setText(Messages.get("lint.downgrade.failed", e.getMessage()));
                     }
                     lintFixBtn.setEnabled(true);
                 }
@@ -1540,7 +1661,9 @@ public class MergeGuiApp extends JFrame {
     }
 
     private class LintTableModel extends AbstractTableModel {
-        private final String[] COLS = { "级别", "类型", "段落#", "声明层级", "嵌套深度", "文本" };
+        private final String[] COLS = { Messages.get("lint.col.severity"), Messages.get("lint.col.type"),
+            Messages.get("lint.col.para"), Messages.get("lint.col.declared"),
+            Messages.get("lint.col.nesting"), Messages.get("lint.col.text") };
         @Override public int getRowCount() { return currentFindings().size(); }
         @Override public int getColumnCount() { return COLS.length; }
         @Override public String getColumnName(int c) { return COLS[c]; }
@@ -1549,7 +1672,7 @@ public class MergeGuiApp extends JFrame {
             switch (c) {
                 case 0: return f.severity.name();
                 case 1: return f.type == LintFinding.Type.MISLABELED_BODY_HEADING
-                    ? "误标正文标题" : "标题缺outline";
+                    ? Messages.get("lint.type.mislabeled") : Messages.get("lint.type.noOutline");
                 case 2: return f.paragraphIndex;
                 case 3: return f.declaredLevel;
                 case 4: return f.nestingDepth;
@@ -1573,7 +1696,8 @@ public class MergeGuiApp extends JFrame {
     }
 
     private class RuleTableModel extends AbstractTableModel {
-        private final String[] COLS = { "源章节", "目标锚点", "模式", "操作" };
+        private final String[] COLS = { Messages.get("rules.col.source"), Messages.get("rules.col.target"),
+            Messages.get("rules.col.mode"), Messages.get("rules.col.action") };
         @Override public int getRowCount() { return rules.size(); }
         @Override public int getColumnCount() { return COLS.length; }
         @Override public String getColumnName(int c) { return COLS[c]; }
@@ -1583,8 +1707,9 @@ public class MergeGuiApp extends JFrame {
             switch (c) {
                 case 0: return rule.sourceNumber + "  " + rule.sourceTitle;
                 case 1: return rule.targetNumber + "  " + rule.targetTitle;
-                case 2: return rule.mode == MergeRule.InsertMode.SIBLING ? "同级" : "子级";
-                case 3: return "删除";
+                case 2: return rule.mode == MergeRule.InsertMode.SIBLING
+                    ? Messages.get("rules.mode.sibling") : Messages.get("rules.mode.child");
+                case 3: return Messages.get("rules.delete");
                 default: return "";
             }
         }

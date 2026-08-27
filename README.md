@@ -101,6 +101,8 @@ GUI（`MergeGuiApp`）内置：
 - 源文件选择 + 章节区间配置，规则可视化编辑（`RuleConfigIO`）
 - 合并前 **DocxLinter 预检**，可配置"检测到不规范时自动降级（防章节膨胀）"
 - 近期文件记录（`RecentsStore`）、日志实时回显（`GuiLogAppender`）
+- **多语言**：支持简体中文 / English，菜单「语言」即时切换（默认跟随系统语言，
+  切换后保留已打开的文档与规则）；资源包位于 `src/main/resources/i18n/`
 
 ## MCP 服务（Claude / Cursor / qoder 等客户端）
 
