@@ -1,3 +1,5 @@
+[English](README_EN.md) | 简体中文
+
 # docx-section-merger
 
 面向**超大 Word 文档（.docx）**的按章节结构化合并工具。把一个或多个源文档的指定章节
